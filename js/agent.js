@@ -248,8 +248,12 @@
         if (!input) return reply("The trimmer is not available yet. Add a video first.");
         const val = cmd.here ? (player ? player.currentTime : 0) : cmd.seconds;
         input.value = Math.round(val * 10) / 10;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
+        // Only notify the app when a video is loaded: its trimmer handler
+        // expects a current video and errors otherwise.
+        if (player && player.src) {
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }
         const sec = $a("sec-studio"); if (sec) { sec.hidden = false; sec.scrollIntoView({ behavior: "smooth" }); }
         return reply("Set " + cmd.which.toUpperCase() + " point to " + input.value + " seconds.");
       }
