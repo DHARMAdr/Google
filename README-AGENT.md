@@ -28,3 +28,6 @@ redeploys. No build step.
 - Destructive commands (delete all videos/clips) ask for a spoken "yes".
 - Free-form chat: add an Anthropic API key in the AI Referee box
   (Auto highlights); the model can then also emit app actions.
+
+## v2 fix (2026-12-26)
+Mic now stays on (continuous recognition, auto-restart) until tapped off; it only pauses while the agent speaks so it does not hear itself. Command understanding expanded: scroll top/bottom/up/down, tab navigation (go to export tab, next/another tab), edit/trim video, in/out points, shape/captions/mute/loudness, increase/decrease settings, method/platform/engine/resolution, multi-step commands ("scroll to top and go to export"), and fuzzy matching to real app controls as a fallback.

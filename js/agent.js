@@ -12,6 +12,55 @@
   function parseCommand(raw) {
     const t = " " + String(raw || "").toLowerCase().trim() + " ";
     const num = (re) => { const m = t.match(re); return m ? parseFloat(m[1]) : null; };
+    const TABS = { home:"top", top:"top", video:"sec-library", videos:"sec-library", library:"sec-library",
+      studio:"sec-studio", editor:"sec-studio", edit:"sec-studio", trim:"sec-studio", trimmer:"sec-studio",
+      highlight:"sec-analyse", highlights:"sec-analyse", analyse:"sec-analyse", analyze:"sec-analyse", analysis:"sec-analyse",
+      clip:"sec-clips", clips:"sec-clips", export:"sec-export", upload:"sec-export", agent:"sec-agent", ai:"sec-agent", montage:"montage" };
+    if (/\b(turn|switch) (the )?(mic|microphone|listening) off\b|\bstop listening\b/.test(t)) return { type: "mic", on: false };
+    if (/\b(turn|switch) (the )?(mic|microphone|listening) on\b|\bstart listening\b/.test(t)) return { type: "mic", on: true };
+    if (/\b(stop speaking|be quiet|shut up|stop talking)\b/.test(t)) return { type: "stop-speech" };
+    if (/\bscroll\b.*\b(top|up to (the )?top|beginning)\b|\b(go|back|take me) (to )?(the )?top\b|\bgo home\b/.test(t)) return { type: "scroll", where: "top" };
+    if (/\bscroll\b.*\b(bottom|end)\b/.test(t)) return { type: "scroll", where: "bottom" };
+    if (/\bscroll (up|down)\b/.test(t)) return { type: "scroll", where: /down/.test(t) ? "down" : "up" };
+    if (/\b(next|another|other) tab\b/.test(t)) return { type: "next-tab" };
+    const tabM = t.match(/\b(?:go to|open|switch to|change to|take me to|navigate to|show me|show)\s+(?:the\s+)?([a-z ]+?)(?:\s+(?:tab|section|page))?\s*$/);
+    if (tabM) {
+      const words = tabM[1].trim().split(/\s+/);
+      for (const w of words) if (TABS[w]) return { type: "goto", target: TABS[w] };
+      if (/highlight/.test(tabM[1])) return { type: "goto", target: "sec-analyse" };
+    }
+    if (/\bedit(ing)? (the |my )?video\b|\btrim (the |my )?video\b/.test(t))
+      return { type: "goto", target: "sec-studio", say: "Studio open. Say things like: play, pause, seek to 30, set in point here, set out point to 45, add as clip, split clip." };
+    const inOut = t.match(/\bset (in|out)(?: point)?(?: to)?\s*(here|playhead|(?:(\d+):)?(\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?)?\b/);
+    if (inOut) return { type: "in-out", which: inOut[1], here: !inOut[4], seconds: inOut[4] ? (parseInt(inOut[3]||"0",10)*60+parseFloat(inOut[4])) : null };
+    if (/\bmake it vertical\b|\bvertical (video|format|shape)\b/.test(t)) return { type: "set", id: "shapeSel", label: "Shape", value: "9:16" };
+    if (/\bmake it horizontal\b|\blandscape\b/.test(t)) return { type: "set", id: "shapeSel", label: "Shape", value: "16:9" };
+    if (/\bsquare\b/.test(t)) return { type: "set", id: "shapeSel", label: "Shape", value: "1:1" };
+    if (/\b(caption|title)s?\b/.test(t) && /\b(add|show|turn on|enable|on)\b/.test(t)) return { type: "set", id: "titleChk", label: "Show clip name as title", value: "on" };
+    if (/\b(caption|title)s?\b/.test(t) && /\b(remove|hide|turn off|disable|off)\b/.test(t)) return { type: "set", id: "titleChk", label: "Show clip name as title", value: "off" };
+    if (/\bunmute\b/.test(t)) return { type: "set", id: "muteChk", label: "Mute audio", value: "off" };
+    if (/\bmute\b/.test(t)) return { type: "set", id: "muteChk", label: "Mute audio", value: "on" };
+    if (/\bloudness|normalize audio\b/.test(t)) return { type: "set", id: "loudChk", label: "Even out loudness", value: "on" };
+    const adj = t.match(/\b(increase|decrease|raise|lower|more|less|higher|lower)\b.*\b(sensitivity|clips?|length|lead[- ]?in)\b/) ||
+                t.match(/\b(sensitivity|clips?|length)\b.*\b(up|down|higher|lower|more|less)\b/);
+    if (adj) {
+      const what = /sensitiv/.test(t) ? ["sensSel","Sensitivity",0.1] : /length/.test(t) ? ["lenSel","Clip length",15] : /lead/.test(t) ? ["preSel","Lead-in",1] : ["countSel","How many clips",1];
+      const dir = /decrease|lower|less|down/.test(t) ? -1 : 1;
+      return { type: "adjust", id: what[0], label: what[1], delta: dir * what[2] };
+    }
+    if (/\b(faster|speed up)\b/.test(t)) return { type: "set", id: "speedSel", label: "Speed", value: "1.5" };
+    if (/\b(slower|slow down)\b/.test(t)) return { type: "set", id: "speedSel", label: "Speed", value: "0.75" };
+    const res = t.match(/\b(540|720|1080)p?\b/);
+    if (res && /resolution|quality|hd|p\b/.test(t)) return { type: "set", id: "resSel", label: "Resolution", value: res[1] };
+    if (/\bmethod\b|\buse (the )?(hunter|smart|classic|ai referee)/.test(t)) {
+      const v = /hunter|main-player/.test(t) ? "hunter" : /referee/.test(t) ? "ai" : /classic/.test(t) ? "classic" : "smart";
+      return { type: "set", id: "methodSel", label: "Method", value: v };
+    }
+    if (/\b(turbo|hardware encoder)\b/.test(t)) return { type: "set", id: "engineSel", label: "Quality engine", value: "turbo" };
+    if (/\blossless|original quality\b/.test(t)) return { type: "set", id: "engineSel", label: "Quality engine", value: "copy" };
+    if (/\b(youtube|instagram|tiktok|reels|shorts)\b/.test(t) && /\b(for|platform|post|export)\b/.test(t))
+      return { type: "set", id: "platformSel", label: "Platform", value: /instagram|reels/.test(t) ? "instagram" : /tiktok/.test(t) ? "tiktok" : "youtube" };
+
     if (/^\s*(hi|hello|hey)\b/.test(t)) return { type: "chat", say: "Hi! I can run ClipCutter for you. Try: find my highlights, export all clips, set clip length to 30, or search skills for captions." };
     if (/\b(help|what can you do|commands)\b/.test(t)) return { type: "help" };
     if (/\b(list|show).*(option|button|control|setting)/.test(t)) return { type: "list-controls" };
@@ -82,7 +131,7 @@
   const $a = (id) => document.getElementById(id);
   const logEl = $a("agentLog"), inputEl = $a("agentInput");
   if (!logEl || !inputEl) return;
-  let skills = [], pendingConfirm = null, speaking = false;
+  let skills = [], pendingConfirm = null, speaking = false, lastTab = 'sec-agent';
 
   fetch("js/fusion-skills.json").then((r) => r.json()).then((d) => { skills = d.skills || d; })
     .catch(() => { skills = []; });
@@ -101,7 +150,8 @@
     const u = new SpeechSynthesisUtterance(text.slice(0, 600));
     u.rate = 1.02;
     speaking = true;
-    u.onend = u.onerror = () => { speaking = false; if ($a("agentConverse").checked) startListening(); };
+    if (recog && listening) { try { recog.stop(); } catch (e) { /* ignore */ } }
+    u.onend = u.onerror = () => { speaking = false; if (micOn) setTimeout(startListening, 200); };
     speechSynthesis.speak(u);
   }
   function reply(text) { addMsg("bot", text); speak(text); }
@@ -155,7 +205,7 @@
   function run(cmd) {
     switch (cmd.type) {
       case "chat": return reply(cmd.say);
-      case "help": return reply("I can operate every ClipCutter option. Examples: “add a video”, “find my highlights”, “auto-make shorts”, “set clip length to 30”, “set shape to 9:16”, “export all clips”, “download zip”, “play”, “seek to 1:30”, “go to export”, “list options”, “search skills for captions”, “status”. Use the mic button to talk, and turn on Conversation mode for hands-free back-and-forth.");
+      case "help": return reply("I can operate every ClipCutter option. Examples: “add a video”, “find my highlights”, “auto-make shorts”, “set clip length to 30”, “set shape to 9:16”, “export all clips”, “download zip”, “play”, “seek to 1:30”, “go to export”, “list options”, “search skills for captions”, “status”. Tap Talk once and the mic stays on until you tap it off. You can also say: scroll to top, go to export tab, next tab, edit the video, set in point here, make it vertical, mute audio.");
       case "status": return reply(statusText());
       case "list-controls": {
         const cs = controls();
@@ -169,12 +219,65 @@
           : "No skills matched “" + cmd.query + "”.");
       }
       case "goto": {
-        const map = { video: "sec-library", videos: "sec-library", studio: "sec-studio", "auto highlights": "sec-analyse",
-                      clips: "sec-clips", export: "sec-export", agent: "sec-agent" };
         if (cmd.target === "montage") { location.href = "montage.html"; return; }
-        const el = $a(map[cmd.target]);
-        if (el) { el.hidden = false; el.scrollIntoView({ behavior: "smooth" }); return reply("Here is the " + cmd.target + " section."); }
+        if (cmd.target === "top") { window.scrollTo({ top: 0, behavior: "smooth" }); return reply("Back to the top."); }
+        const el = $a(cmd.target);
+        if (el) {
+          lastTab = cmd.target;
+          const wasHidden = el.hidden;
+          el.hidden = false;
+          el.scrollIntoView({ behavior: "smooth" });
+          return reply(cmd.say || ("Here is the " + cmd.target.replace("sec-", "") + " section." + (wasHidden ? " It normally appears after you add a video, so some options may be empty until then." : "")));
+        }
         return reply("I could not find that section.");
+      }
+      case "scroll": {
+        if (cmd.where === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+        else if (cmd.where === "bottom") window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        else window.scrollBy({ top: (cmd.where === "down" ? 1 : -1) * window.innerHeight * 0.8, behavior: "smooth" });
+        return reply("Scrolled " + cmd.where + ".");
+      }
+      case "next-tab": {
+        const order = ["sec-library", "sec-studio", "sec-analyse", "sec-clips", "sec-export", "sec-agent"];
+        const next = order[(order.indexOf(lastTab) + 1) % order.length];
+        return run({ type: "goto", target: next });
+      }
+      case "in-out": {
+        const input = $a(cmd.which === "in" ? "inT" : "outT");
+        const player = $a("player");
+        if (!input) return reply("The trimmer is not available yet. Add a video first.");
+        const val = cmd.here ? (player ? player.currentTime : 0) : cmd.seconds;
+        input.value = Math.round(val * 10) / 10;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        const sec = $a("sec-studio"); if (sec) { sec.hidden = false; sec.scrollIntoView({ behavior: "smooth" }); }
+        return reply("Set " + cmd.which.toUpperCase() + " point to " + input.value + " seconds.");
+      }
+      case "adjust": {
+        const el = $a(cmd.id);
+        if (!el) return reply(cmd.label + " is not available right now.");
+        if (el.tagName === "SELECT") {
+          const opts = [...el.options].map((o) => parseFloat(o.value)).filter((v) => !isNaN(v)).sort((a, b) => a - b);
+          const cur = parseFloat(el.value) || 0;
+          const target = cmd.delta > 0 ? opts.find((v) => v > cur) : [...opts].reverse().find((v) => v < cur);
+          if (target === undefined) return reply(cmd.label + " is already at the limit (" + el.value + ").");
+          el.value = String(target);
+        } else {
+          el.value = Math.round(((parseFloat(el.value) || 0) + cmd.delta) * 10) / 10;
+        }
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return reply(cmd.label + " is now " + el.value + ".");
+      }
+      case "mic": {
+        if (cmd.on) { micOn = true; startListening(); return reply("Microphone on. I will keep listening until you turn it off."); }
+        micOn = false; if (recog) recog.stop(); updateMicBtn();
+        return reply("Microphone off.");
+      }
+      case "stop-speech": {
+        if ("speechSynthesis" in window) speechSynthesis.cancel();
+        speaking = false;
+        return addMsg("bot", "OK, quiet now.");
       }
       case "player": {
         const p = $a("player");
@@ -258,35 +361,83 @@
       return reply("Confirmed: " + cmd.label + ".");
     }
     pendingConfirm = null;
+    // Multi-step commands: "scroll to top and go to export tab"
+    const parts = text.split(/\s+(?:and then|then|and)\s+/i).filter(Boolean);
+    if (parts.length > 1 && parts.every((part) => parseCommand(part).type !== "unknown")) {
+      parts.forEach((part) => run(parseCommand(part)));
+      return;
+    }
     const cmd = parseCommand(text);
+    if (cmd.type === "unknown") {
+      // Fuzzy fallback: best-matching app control by word overlap, so
+      // paraphrases still land on a real option instead of failing.
+      const words = text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+        .filter((w) => w.length > 2 && !["the","please","can","you","make","turn","open","click","press","button","tab","section"].includes(w));
+      let best = null, bestScore = 0;
+      for (const c of controls()) {
+        const label = c.label.toLowerCase();
+        const score = words.reduce((a, w) => a + (label.includes(w) ? 1 : 0), 0);
+        if (score > bestScore) { bestScore = score; best = c; }
+      }
+      if (best && bestScore >= Math.min(2, words.length)) {
+        if (best.tag === "button" || best.tag === "a") {
+          best.el.scrollIntoView({ behavior: "smooth", block: "center" });
+          best.el.click();
+          return reply("Done: " + best.label + ".");
+        }
+        best.el.scrollIntoView({ behavior: "smooth", block: "center" });
+        best.el.focus();
+        return reply("Here is that option: " + best.label + " (currently " + (best.el.value ?? "") + "). Say “set " + best.label.toLowerCase() + " to …” to change it.");
+      }
+    }
     if (run(cmd) === null) llmChat(text);
   }
 
-  /* ---------- microphone input (speech recognition) ---------- */
+  /* ---------- microphone input: stays ON until the user turns it off ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recog = null, listening = false;
+  let recog = null, listening = false, micOn = false;
+  function updateMicBtn() {
+    const b = $a("agentMic");
+    b.textContent = micOn ? "● Mic ON — tap to turn off" : "🎤 Talk";
+    b.classList.toggle("live", micOn);
+  }
   function startListening() {
-    if (!SR) { reply("This browser has no speech recognition. Chrome or Edge supports the mic; typing still works."); return; }
-    if (listening || speaking) return;
+    if (!SR) { reply("This browser has no speech recognition. Chrome or Edge supports the mic; typing still works."); micOn = false; updateMicBtn(); return; }
+    if (listening || speaking || !micOn) return;
     recog = new SR();
     recog.lang = navigator.language || "en-US";
+    recog.continuous = true;          // keep listening across commands
     recog.interimResults = true;
     recog.onresult = (e) => {
-      let final = "", interim = "";
-      for (const r of e.results) (r.isFinal ? final += r[0].transcript : interim += r[0].transcript);
-      inputEl.value = final || interim;
-      if (final) handle(final);
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        inputEl.value = r[0].transcript;
+        if (r.isFinal && r[0].transcript.trim()) { handle(r[0].transcript); inputEl.value = ""; }
+      }
     };
-    recog.onend = () => { listening = false; $a("agentMic").textContent = "🎤 Talk"; $a("agentMic").classList.remove("live"); };
-    recog.onerror = (e) => { listening = false; if (e.error !== "no-speech") reply("Mic error: " + e.error + ". Check microphone permission."); };
+    recog.onend = () => {
+      listening = false;
+      // Browsers stop recognition periodically; if the user left the mic
+      // on, restart it. It only stays off when the user turns it off.
+      if (micOn && !speaking) setTimeout(startListening, 250);
+    };
+    recog.onerror = (e) => {
+      listening = false;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        micOn = false; updateMicBtn();
+        reply("Microphone permission was blocked. Allow the mic for this site, then tap Talk again.");
+      }
+      // no-speech / aborted / network: onend will restart while micOn
+    };
     listening = true;
-    $a("agentMic").textContent = "● Listening… tap to stop";
-    $a("agentMic").classList.add("live");
+    updateMicBtn();
     try { recog.start(); } catch (e) { listening = false; }
   }
   $a("agentMic").addEventListener("click", () => {
-    if (listening && recog) { $a("agentConverse").checked = false; recog.stop(); }
-    else startListening();
+    micOn = !micOn;
+    if (micOn) { addMsg("bot", "Microphone on — I'll keep listening until you tap it off. Speak a command."); startListening(); }
+    else { if (recog) recog.stop(); addMsg("bot", "Microphone off."); }
+    updateMicBtn();
   });
   $a("agentSend").addEventListener("click", () => { handle(inputEl.value); inputEl.value = ""; });
   inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") { handle(inputEl.value); inputEl.value = ""; } });
