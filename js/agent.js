@@ -325,6 +325,43 @@
   }
 
   async function llmChat(text) {
+    // Qwen brain: OpenAI-compatible endpoint (HF Inference or user's server)
+    const brain = ($a("agentBrain") && $a("agentBrain").value) || "gemini";
+    if (brain === "qwen") {
+      addMsg("bot", "Thinking (Qwen)…");
+      const url = ($a("agentQwenUrl") && $a("agentQwenUrl").value.trim()) || "https://router.huggingface.co/v1/chat/completions";
+      const model = ($a("agentQwenModel") && $a("agentQwenModel").value.trim()) || "Qwen/Qwen4-35B-A3B";
+      const hfKey = ($a("agentHfKey") && $a("agentHfKey").value.trim()) ||
+        (() => { try { return JSON.parse(localStorage.getItem("clipcutter.agent.hfKey") || '""'); } catch (e) { return ""; } })();
+      const catalog = controls().map((c) => c.label).join("; ");
+      const system = "You are the AgentFusion assistant inside ClipCutter, a browser app that makes Shorts from game videos. " +
+        "Understand the user's request (voice or text, any phrasing) and reply ONLY with JSON: " +
+        "{\"say\":\"short spoken reply\",\"actions\":[{\"type\":\"click-by-label\",\"labelQuery\":\"...\"}|" +
+        "{\"type\":\"set-by-label\",\"labelQuery\":\"...\",\"value\":\"...\"}|" +
+        "{\"type\":\"goto\",\"target\":\"sec-library|sec-studio|sec-analyse|sec-clips|sec-export|sec-agent|top\"}|" +
+        "{\"type\":\"scroll\",\"where\":\"top|bottom|up|down\"}|" +
+        "{\"type\":\"skill-search\",\"query\":\"...\"}]}. Actions may be empty for pure chat. " +
+        "App controls you can operate: " + catalog + ". Current status: " + statusText();
+      try {
+        const headers = { "content-type": "application/json" };
+        if (hfKey) headers["authorization"] = "Bearer " + hfKey;
+        const res = await fetch(url, { method: "POST", headers,
+          body: JSON.stringify({ model, max_tokens: 800, temperature: 0.2,
+            messages: [{ role: "system", content: system }, { role: "user", content: text }] }) });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error((data && data.error && (data.error.message || data.error)) || res.status);
+        const raw = (((data.choices || [])[0] || {}).message || {}).content || "";
+        const parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+        reply(parsed.say || "Done.");
+        (parsed.actions || []).forEach((a) => run(a));
+      } catch (e) {
+        reply("Qwen failed: " + e.message + ". Check the endpoint/token/model in the AI Agent tab, or switch the AI brain back to Gemini. Built-in commands still work.");
+      }
+      return;
+    }
+    if (brain === "local") {
+      return reply("I did not understand that as a built-in command. Say “help”, or switch the AI brain to Gemini/Qwen in the AI Agent tab for free-form understanding.");
+    }
     // Gemini brain (key stored only in this browser via the agent tab)
     const gKey = ($a("agentGeminiKey") && $a("agentGeminiKey").value.trim()) ||
       (() => { try { return JSON.parse(localStorage.getItem("clipcutter.agent.geminiKey") || '""'); } catch (e) { return ""; } })();
@@ -493,6 +530,17 @@
   if ($a("agentGeminiKey")) $a("agentGeminiKey").addEventListener("change", () => {
     try { localStorage.setItem("clipcutter.agent.geminiKey", JSON.stringify($a("agentGeminiKey").value.trim())); } catch (e) { /* ignore */ }
     addMsg("bot", $a("agentGeminiKey").value.trim() ? "Gemini key saved in this browser only. Now talk to me freely." : "Gemini key removed.");
+  });
+  ["agentBrain","agentQwenModel","agentQwenUrl","agentHfKey"].forEach((id) => {
+    const el = $a(id); if (!el) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem("clipcutter.agent." + id) || '""');
+      if (saved) el.value = saved;
+    } catch (e) { /* ignore */ }
+    el.addEventListener("change", () => {
+      try { localStorage.setItem("clipcutter.agent." + id, JSON.stringify(el.value.trim())); } catch (e) { /* ignore */ }
+      if (id === "agentBrain") addMsg("bot", "AI brain: " + el.value + ".");
+    });
   });
   if ($a("agentGeminiModel")) $a("agentGeminiModel").addEventListener("change", () => {
     try { localStorage.setItem("clipcutter.agent.geminiModel", JSON.stringify($a("agentGeminiModel").value)); } catch (e) { /* ignore */ }
