@@ -397,6 +397,13 @@
       <label class="check"><input type="checkbox" id="agentConverse" checked disabled> Mic stays on until I turn it off</label>
     </div>
     <p class="hint" id="agentMicNote"></p>
+    <div class="grid" style="margin-top:8px">
+      <div><label for="agentGeminiKey">Gemini API key (AI brain - stored only in this browser, never in the repo)</label>
+      <input id="agentGeminiKey" type="password" placeholder="Paste your Google AI / Gemini key" autocomplete="off"></div>
+      <div><label for="agentGeminiModel">Gemini model</label>
+      <select id="agentGeminiModel"><option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (fast)</option><option value="gemini-2.5-pro">Gemini 2.5 Pro (smarter)</option><option value="gemini-2.0-flash">Gemini 2.0 Flash</option></select></div>
+    </div>
+    <p class="hint">With a key, free-form voice/text goes to Gemini, which understands the request and drives ClipCutter. Without a key, built-in commands still work. Never commit a key to GitHub - anyone could use it.</p>
     <div class="agent-chips">
       <button class="ghost small" data-agent-cmd="help">Help</button>
       <button class="ghost small" data-agent-cmd="status">Status</button>

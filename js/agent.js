@@ -321,13 +321,48 @@
   }
 
   async function llmChat(text) {
+    // Gemini brain (key stored only in this browser via the agent tab)
+    const gKey = ($a("agentGeminiKey") && $a("agentGeminiKey").value.trim()) ||
+      (() => { try { return JSON.parse(localStorage.getItem("clipcutter.agent.geminiKey") || '""'); } catch (e) { return ""; } })();
+    if (gKey) {
+      addMsg("bot", "Thinking…");
+      const gModel = ($a("agentGeminiModel") && $a("agentGeminiModel").value) || "gemini-2.5-flash";
+      const catalog = controls().map((c) => c.label).join("; ");
+      const system = "You are the AgentFusion assistant inside ClipCutter, a browser app that makes Shorts from game videos. " +
+        "Understand the user's request (voice or text, any phrasing) and reply ONLY with JSON: " +
+        "{\"say\":\"short spoken reply\",\"actions\":[{\"type\":\"click-by-label\",\"labelQuery\":\"...\"}|" +
+        "{\"type\":\"set-by-label\",\"labelQuery\":\"...\",\"value\":\"...\"}|" +
+        "{\"type\":\"goto\",\"target\":\"sec-library|sec-studio|sec-analyse|sec-clips|sec-export|sec-agent|top\"}|" +
+        "{\"type\":\"scroll\",\"where\":\"top|bottom|up|down\"}|" +
+        "{\"type\":\"skill-search\",\"query\":\"...\"}]}. Actions may be empty for pure chat. " +
+        "App controls you can operate: " + catalog + ". Current status: " + statusText();
+      try {
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": gKey },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts: [{ text }] }],
+            generationConfig: { responseMimeType: "application/json", maxOutputTokens: 800 } }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error((data && data.error && data.error.message) || res.status);
+        const raw = (((data.candidates || [])[0] || {}).content || {}).parts?.map((x) => x.text || "").join("") || "";
+        const parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+        reply(parsed.say || "Done.");
+        (parsed.actions || []).forEach((a) => run(a));
+        return;
+      } catch (e) {
+        reply("Gemini failed: " + e.message + ". Check the key/model in the AI Agent tab. Built-in commands still work — say “help”.");
+        return;
+      }
+    }
     let key = "", model = "claude-haiku-5-5";
     try {
       key = JSON.parse(localStorage.getItem("clipcutter.ai.key") || '""');
       model = JSON.parse(localStorage.getItem("clipcutter.ai.model") || '"claude-haiku-5-5"');
     } catch (e) { /* ignore */ }
     if (!key) {
-      return reply("I did not understand that as a command. Say “help” for examples, or add your Anthropic API key in the AI Referee box (Auto highlights section) and I can chat freely and still drive the app.");
+      return reply("I did not understand that as a command. Say “help” for examples, or paste a Gemini API key in the AI Agent tab and I can understand free-form voice/text and drive the app.");
     }
     addMsg("bot", "Thinking…");
     const catalog = controls().map((c) => c.label).join("; ");
@@ -444,6 +479,20 @@
   document.querySelectorAll("[data-agent-cmd]").forEach((b) =>
     b.addEventListener("click", () => handle(b.getAttribute("data-agent-cmd"))));
   if (!SR) $a("agentMicNote").textContent = "Mic input needs Chrome/Edge speech recognition; typed commands and spoken replies still work here.";
+
+  try {
+    const savedKey = JSON.parse(localStorage.getItem("clipcutter.agent.geminiKey") || '""');
+    if (savedKey && $a("agentGeminiKey")) $a("agentGeminiKey").value = savedKey;
+    const savedModel = JSON.parse(localStorage.getItem("clipcutter.agent.geminiModel") || '""');
+    if (savedModel && $a("agentGeminiModel")) $a("agentGeminiModel").value = savedModel;
+  } catch (e) { /* ignore */ }
+  if ($a("agentGeminiKey")) $a("agentGeminiKey").addEventListener("change", () => {
+    try { localStorage.setItem("clipcutter.agent.geminiKey", JSON.stringify($a("agentGeminiKey").value.trim())); } catch (e) { /* ignore */ }
+    addMsg("bot", $a("agentGeminiKey").value.trim() ? "Gemini key saved in this browser only. Now talk to me freely." : "Gemini key removed.");
+  });
+  if ($a("agentGeminiModel")) $a("agentGeminiModel").addEventListener("change", () => {
+    try { localStorage.setItem("clipcutter.agent.geminiModel", JSON.stringify($a("agentGeminiModel").value)); } catch (e) { /* ignore */ }
+  });
 
   addMsg("bot", "Hi, I'm your AgentFusion agent. I can operate every ClipCutter option by chat or voice, and search 338 merged skills from Amuse, Open-Generative-AI, Ultron and openjarvis. Say “help” to start.");
 })();
