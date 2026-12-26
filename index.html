@@ -27,6 +27,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/agent.css">
 </head>
 
 <body>
@@ -41,6 +42,7 @@
     <a href="#sec-clips">Clips</a>
     <a href="#sec-export">Export</a>
     <a href="montage.html" title="Join finished clips into one video">Montage</a>
+    <a href="#sec-agent" title="Talk to the AI agent - it can operate every option">AI Agent</a>
   </nav>
   <div class="tools">
     <button class="ghost small" id="installBtn" hidden>Install app</button>
@@ -379,6 +381,34 @@
     <div class="bar"><div id="eBar"></div></div>
   </section>
 
+  <!-- ======================= 6. AI AGENT (AgentFusion) ======================= -->
+  <section class="card" id="sec-agent">
+    <div class="card-head"><h2><span class="step">6</span> AI Agent</h2>
+      <span class="pill">AgentFusion - 338 skills</span></div>
+    <p class="muted small">Chat or talk to the agent. It can operate <b>every ClipCutter option</b> (add videos, find highlights, change any setting, export, download), answer with voice, and search the merged skill library from Amuse, Open-Generative-AI, Ultron and openjarvis. Free-form AI chat uses the Anthropic key from the AI Referee box if you added one; commands work without it.</p>
+    <div id="agentLog" class="agent-log" aria-live="polite"></div>
+    <div class="agent-bar">
+      <input id="agentInput" type="text" placeholder="Type a command... e.g. find my highlights" autocomplete="off">
+      <button id="agentSend">Send</button>
+      <button class="ghost" id="agentMic" title="Talk to the agent with your microphone">&#127908; Talk</button>
+    </div>
+    <div class="agent-opts">
+      <label class="check"><input type="checkbox" id="agentSpeak" checked> Speak replies (audio output)</label>
+      <label class="check"><input type="checkbox" id="agentConverse"> Conversation mode (mic reopens after each reply)</label>
+    </div>
+    <p class="hint" id="agentMicNote"></p>
+    <div class="agent-chips">
+      <button class="ghost small" data-agent-cmd="help">Help</button>
+      <button class="ghost small" data-agent-cmd="status">Status</button>
+      <button class="ghost small" data-agent-cmd="find my highlights">Find my highlights</button>
+      <button class="ghost small" data-agent-cmd="auto-make shorts">Auto-make Shorts</button>
+      <button class="ghost small" data-agent-cmd="export all clips">Export all</button>
+      <button class="ghost small" data-agent-cmd="search skills for captions">Skills: captions</button>
+      <button class="ghost small" data-agent-cmd="search skills for marketing">Skills: marketing</button>
+      <button class="ghost small" data-agent-cmd="list options">List all options</button>
+    </div>
+  </section>
+
 </main>
 
 <footer>
@@ -540,5 +570,6 @@
 <script src="js/app.js"></script>
   <script src="js/teach.js"></script>
   <script src="js/profile.js"></script>
+<script src="js/agent.js"></script>
 </body>
 </html>

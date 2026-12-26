@@ -1,0 +1,12 @@
+/* AgentFusion tab styles — separate file so css/style.css is untouched.
+   Uses ClipCutter's existing theme variables. */
+.agent-log { display: grid; gap: 8px; max-height: 420px; overflow-y: auto; padding: 12px;
+  background: var(--card2); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre-wrap; }
+.agent-msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; line-height: 1.45; }
+.agent-msg.bot { background: var(--card); border: 1px solid var(--line); justify-self: start; }
+.agent-msg.user { background: linear-gradient(120deg, var(--accent), var(--accent2)); color: #fff; justify-self: end; }
+.agent-bar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.agent-bar input[type="text"] { flex: 1; min-width: 200px; }
+#agentMic.live { background: var(--accent); color: #fff; }
+.agent-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.agent-opts { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
